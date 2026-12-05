@@ -69,11 +69,18 @@ export function InventorySearch() {
 
 `fields` powers the built-in suggestion matcher. At the start of a new filter,
 it suggests field names. After a field and colon, it suggests that field's
-`values`. Values containing spaces or parentheses are quoted when inserted.
+`values`. Values containing spaces, parentheses or quotes are quoted when
+inserted. Accepting a suggestion replaces the whole token at the caret: the
+word, or the quoted string including both of its quotes.
 
 `SearchInput` renders a single `contenteditable` field and forwards its ref to
 it. It accepts `id`, `name`, `placeholder`, `disabled`, `readOnly`, `required`,
 `dir`, `spellCheck`, `tabIndex`, and ARIA labeling, plus any `div` attribute.
+
+A query is syntax, so the field never corrects what was typed. Autocorrection
+and autocapitalization are always off (`autoCorrect` and `autoCapitalize` are
+not accepted), spell checking is off unless `spellCheck` turns it on, and
+typographic double quotes that a keyboard or a paste supplies are read as `"`.
 
 ## Query syntax
 
@@ -333,6 +340,12 @@ validation.
 `{ anchor, focus }` and is collapsed when nothing is selected. `target`
 identifies the field or value fragment at the caret and is designed for
 suggestion requests.
+
+`target.fragment` is the text typed so far of the token at the caret, without
+quotes or escapes: `the mou` for `artist:"the mou`. A comparison operator or
+`@` is part of the token, so `calories:>9` has the fragment `>9`. A suggestion's
+`insert` replaces `target.replaceFrom` to `target.replaceTo`, which span the
+whole token, so `insert` carries its own quotes and operator.
 
 ### Suggestions
 

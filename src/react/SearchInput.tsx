@@ -18,6 +18,7 @@ import {
 } from "./selection";
 import {
   createSearchContext,
+  spliceSuggestion,
   useFieldSearch,
   type FieldSuggestion,
   type SearchContext,
@@ -95,6 +96,8 @@ export interface SearchInputSlots {
 
 export interface SearchInputProps extends Omit<
   React.HTMLAttributes<HTMLDivElement>,
+  | "autoCapitalize"
+  | "autoCorrect"
   | "children"
   | "className"
   | "contentEditable"
@@ -295,6 +298,15 @@ function normalizeEditingOperators(value: string, caret: number) {
   );
 }
 
+/**
+ * A query is syntax, so what was typed is what it means. Keyboards that turn
+ * `"` into typographic quotes would otherwise produce a value the parser reads
+ * as several bare words; line breaks and tabs mean nothing in a single line.
+ */
+function plainText(text: string) {
+  return text.replace(/[\u201C-\u201F]/g, '"').replace(/[\r\n\t]+/g, " ");
+}
+
 const CloseIcon = (
   <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
     <path
@@ -439,8 +451,7 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
     ) => {
       if (!editable) return null;
       const { start, end } = ordered(range);
-      // The query is a single line, so anything multi-line becomes spaces.
-      const text = insert.replace(/[\r\n\t]+/g, " ");
+      const text = plainText(insert);
       if (start === end && text === "") return null;
 
       const caret = start + text.length;
@@ -600,17 +611,17 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
 
     const choose = (item: SuggestionItem, index: number) => {
       if (!editable) return;
-      const target = controller.context.target;
-      const { end } = ordered(controller.selection);
-      const head = value.slice(0, target.replaceFrom);
-      const tail = value.slice(Math.max(end, target.replaceFrom));
-      const acceptedValue = `${head}${item.insert}${tail}`;
-      const acceptedCaret = target.replaceFrom + item.insert.length;
+      const accepted = spliceSuggestion(
+        value,
+        controller.selection,
+        controller.context.target,
+        item.insert,
+      );
       const completesFinalValue =
         item.insert.length > 0 &&
         !/\s$/.test(item.insert) &&
-        tail.length === 0 &&
-        createSearchContext(acceptedValue, acceptedCaret).valid;
+        accepted.caret === accepted.value.length &&
+        createSearchContext(accepted.value, accepted.caret).valid;
       const acceptedItem = completesFinalValue
         ? { ...item, insert: `${item.insert} ` }
         : item;
@@ -798,6 +809,12 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
                 data-empty={value === "" || undefined}
                 dir={dir}
                 spellCheck={spellCheck ?? false}
+                // Never the caller's choice: a corrected or capitalized query
+                // is a different query. The `data-*` pair opts out of Grammarly.
+                autoCapitalize="off"
+                autoCorrect="off"
+                data-gramm="false"
+                data-enable-grammarly="false"
                 tabIndex={disabled ? -1 : (tabIndex ?? 0)}
                 onKeyDown={handleKeyDown}
                 onKeyUp={(event) => {
@@ -839,7 +856,11 @@ export const SearchInput = React.forwardRef<HTMLDivElement, SearchInputProps>(
                   composingRef.current = false;
                   const editor = editorRef.current;
                   if (editor && editable) {
-                    const composed = readText(editor);
+                    // Quotes map one to one, so offsets read from the DOM hold.
+                    const composed = readText(editor).replace(
+                      /[\u201C-\u201F]/g,
+                      '"',
+                    );
                     const at = readSelection(editor) ?? controller.selection;
                     if (composed === value) {
                       controller.setSelection(at);

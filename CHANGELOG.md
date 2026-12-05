@@ -29,6 +29,32 @@ the tracked work required to reach 1.0.0.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+### Changed
+
+- **Breaking:** `target.fragment` keeps a leading comparison operator or `@`
+  (`calories:>9` now has the fragment `>9`, not `9`), and `target.replaceFrom`
+  points before it. A suggestion's `insert` replaces the whole token, so a
+  value such as `>=6` no longer doubles an operator that was already typed.
+- **Breaking:** `autoCorrect` and `autoCapitalize` are no longer accepted by
+  `SearchInput`; both are always off.
+- Accepting a suggestion replaces the whole token at the caret, including the
+  part after the caret, rather than splicing into it. `CaretTarget` gains
+  `replaceTo`, and `spliceSuggestion` is exported for custom editors.
+
+### Fixed
+
+- The field no longer autocorrects or capitalizes on mobile keyboards, so
+  `artist:` stays `artist:`. ([#43](https://github.com/heron--/field-search/issues/43))
+- Accepting a suggestion inside quotes replaces the quoted value instead of
+  nesting a second pair of quotes in it. ([#44](https://github.com/heron--/field-search/issues/44))
+- A quoted value with spaces is one suggestion fragment (`the mou` for
+  `artist:"the mou`), where only the last word was before.
+- Typographic double quotes, which mobile keyboards substitute for `"`, are
+  read as `"` rather than splitting a quoted value into bare words.
+- A suggested value containing `"` or `\` is escaped when it is quoted.
+
 ## [0.2.0] - 2026-09-03
 
 Part of the 1.0.0 readiness work tracked in #13.
@@ -64,6 +90,7 @@ Initial public release.
 - Packaging metadata (`repository`, `homepage`, `bugs`, `keywords`) for the
   published npm package.
 
-[Unreleased]: https://github.com/heron--/field-search/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/heron--/field-search/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/heron--/field-search/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/heron--/field-search/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/heron--/field-search/releases/tag/0.1.0

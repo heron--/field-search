@@ -128,6 +128,30 @@ export function createSearchContext(
   };
 }
 
+/**
+ * The query after a suggestion replaces the token at the caret, and where the
+ * caret lands. A selection reaching past the token is replaced with it.
+ */
+export function spliceSuggestion(
+  value: string,
+  selection: EditorSelection,
+  target: CaretTarget,
+  insert: string,
+): { value: string; caret: number } {
+  const { end } = ordered(selection);
+  const head = value.slice(0, target.replaceFrom);
+  const tail = value.slice(Math.max(end, target.replaceTo));
+  return {
+    value: `${head}${insert}${tail}`,
+    caret: target.replaceFrom + insert.length,
+  };
+}
+
+/** Quote a suggested value that would not survive as a bare word. */
+function insertFor(value: string): string {
+  return /[\s()"]/.test(value) ? `"${value.replace(/["\\]/g, "\\$&")}"` : value;
+}
+
 /** The built-in field/value matcher used by the convenience component. */
 export function defaultSuggestions(
   fields: FieldSuggestion[],
@@ -143,7 +167,7 @@ export function defaultSuggestions(
         id: `${match?.field ?? "value"}:${value}`,
         label: value,
         detail: match?.field,
-        insert: /[\s()"]/.test(value) ? `"${value}"` : value,
+        insert: insertFor(value),
       }));
   }
 
@@ -311,15 +335,15 @@ export function useFieldSearch({
   const accept = React.useCallback(
     (item: SuggestionItem) => {
       if (item.disabled) return null;
-      const { end } = ordered(selection);
-      const head = value.slice(0, target.replaceFrom);
-      const tail = value.slice(Math.max(end, target.replaceFrom));
-      return commit(
-        `${head}${item.insert}${tail}`,
-        target.replaceFrom + item.insert.length,
+      const { value: nextValue, caret: nextCaret } = spliceSuggestion(
+        value,
+        selection,
+        target,
+        item.insert,
       );
+      return commit(nextValue, nextCaret);
     },
-    [commit, selection, target.replaceFrom, value],
+    [commit, selection, target, value],
   );
 
   const removeSegment = React.useCallback(
