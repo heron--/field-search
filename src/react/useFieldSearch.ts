@@ -128,6 +128,30 @@ export function createSearchContext(
   };
 }
 
+/**
+ * The query after a suggestion replaces the token at the caret, and where the
+ * caret lands. A selection reaching past the token is replaced with it.
+ */
+export function spliceSuggestion(
+  value: string,
+  selection: EditorSelection,
+  target: CaretTarget,
+  insert: string,
+): { value: string; caret: number } {
+  const { end } = ordered(selection);
+  const head = value.slice(0, target.replaceFrom);
+  const tail = value.slice(Math.max(end, target.replaceTo));
+  return {
+    value: `${head}${insert}${tail}`,
+    caret: target.replaceFrom + insert.length,
+  };
+}
+
+/** Quote a suggested value that would not survive as a bare word. */
+function insertFor(value: string): string {
+  return /[\s()"]/.test(value) ? `"${value.replace(/["\\]/g, "\\$&")}"` : value;
+}
+
 /** The built-in field/value matcher used by the convenience component. */
 export function defaultSuggestions(
   fields: FieldSuggestion[],
@@ -143,7 +167,7 @@ export function defaultSuggestions(
         id: `${match?.field ?? "value"}:${value}`,
         label: value,
         detail: match?.field,
-        insert: /[\s()"]/.test(value) ? `"${value}"` : value,
+        insert: insertFor(value),
       }));
   }
 
@@ -228,16 +252,26 @@ export function useFieldSearch({
     onContextChange?.(context);
   }, [context, onContextChange, selection, value]);
 
+  // With nothing typed there is nothing a suggestion completes, so none is
+  // preselected: Enter is then a search, not an insertion of whichever field
+  // happens to be listed first. Arrowing into the list still selects one.
+  const resting = target.kind === "field" && target.fragment === "";
+
   React.useEffect(() => {
     setActiveIndex((current) => {
       if (items.length === 0) return -1;
       if (current >= 0 && current < items.length && !items[current]?.disabled) {
         return current;
       }
+      if (resting) return -1;
       const firstEnabled = items.findIndex((item) => !item.disabled);
       return firstEnabled;
     });
-  }, [items]);
+  }, [items, resting]);
+
+  React.useEffect(() => {
+    if (resting) setActiveIndex(-1);
+  }, [resting, target.replaceFrom]);
 
   const setSelection = React.useCallback((next: EditorSelection) => {
     setSelectionState((current) =>
@@ -311,15 +345,15 @@ export function useFieldSearch({
   const accept = React.useCallback(
     (item: SuggestionItem) => {
       if (item.disabled) return null;
-      const { end } = ordered(selection);
-      const head = value.slice(0, target.replaceFrom);
-      const tail = value.slice(Math.max(end, target.replaceFrom));
-      return commit(
-        `${head}${item.insert}${tail}`,
-        target.replaceFrom + item.insert.length,
+      const { value: nextValue, caret: nextCaret } = spliceSuggestion(
+        value,
+        selection,
+        target,
+        item.insert,
       );
+      return commit(nextValue, nextCaret);
     },
-    [commit, selection, target.replaceFrom, value],
+    [commit, selection, target, value],
   );
 
   const removeSegment = React.useCallback(

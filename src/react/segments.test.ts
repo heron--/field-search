@@ -250,11 +250,13 @@ describe("caretTarget", () => {
     });
   });
 
-  it("reads a value behind a comparison operator", () => {
+  it("keeps a comparison operator in the fragment and the replaced span", () => {
     expect(at("calories:>9|")).toMatchObject({
       kind: "value",
       field: "calories",
-      fragment: "9",
+      fragment: ">9",
+      replaceFrom: "calories:".length,
+      replaceTo: "calories:>9".length,
     });
   });
 
@@ -263,6 +265,68 @@ describe("caretTarget", () => {
       kind: "value",
       field: "name",
       fragment: "gran",
+    });
+  });
+
+  it("reads a quoted value with spaces as one fragment", () => {
+    expect(at('name:"granny sm|"')).toMatchObject({
+      kind: "value",
+      fragment: "granny sm",
+      replaceFrom: "name:".length,
+      replaceTo: 'name:"granny sm"'.length,
+    });
+  });
+
+  it("spans both quotes of an empty pair", () => {
+    expect(at('name:"|"')).toMatchObject({
+      fragment: "",
+      replaceFrom: "name:".length,
+      replaceTo: 'name:""'.length,
+    });
+  });
+
+  it("still targets a quoted value from just after its closing quote", () => {
+    expect(at('name:"granny smith"|')).toMatchObject({
+      fragment: "granny smith",
+      replaceFrom: "name:".length,
+      replaceTo: 'name:"granny smith"'.length,
+    });
+  });
+
+  it("does not take an escaped quote for the closing one", () => {
+    expect(at('name:"say \\"hi|')).toMatchObject({
+      fragment: 'say "hi',
+      replaceTo: 'name:"say \\"hi'.length,
+    });
+  });
+
+  it("reads one quoted value of an OR list", () => {
+    expect(at('name:(fuji OR "granny sm|")')).toMatchObject({
+      fragment: "granny sm",
+      replaceFrom: "name:(fuji OR ".length,
+      replaceTo: 'name:(fuji OR "granny sm"'.length,
+    });
+  });
+
+  it("spans the rest of the word after the caret", () => {
+    expect(at("kind:fr|uit color:red")).toMatchObject({
+      fragment: "fr",
+      replaceFrom: "kind:".length,
+      replaceTo: "kind:fruit".length,
+    });
+  });
+
+  it("starts no new value after a closed group or range", () => {
+    expect(at("kind:(fruit)|").fragment).toBe("fruit)");
+    expect(at("size:[1 TO 5]|").fragment).toBe("5]");
+  });
+
+  it("spans a field name through its colon", () => {
+    expect(at("ki|nd:fruit")).toMatchObject({
+      kind: "field",
+      fragment: "ki",
+      replaceFrom: 0,
+      replaceTo: "kind:".length,
     });
   });
 

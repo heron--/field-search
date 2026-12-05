@@ -205,6 +205,10 @@ describe("SearchInput", () => {
     const option = container.querySelector('[role="option"]');
     expect(editor.getAttribute("aria-expanded")).toBe("true");
     expect(editor.getAttribute("aria-controls")).toBe(listbox?.id);
+    expect(editor.hasAttribute("aria-activedescendant")).toBe(false);
+    expect(option?.getAttribute("aria-selected")).toBe("false");
+
+    press(editor, "ArrowDown");
     expect(editor.getAttribute("aria-activedescendant")).toBe(option?.id);
     expect(option?.getAttribute("aria-selected")).toBe("true");
   });
@@ -422,14 +426,45 @@ describe("SearchInput", () => {
   it("accepts the active suggestion with Enter", () => {
     const onSearch = vi.fn();
     const { editor, changes } = renderControlled({
+      value: "k",
       fields: [{ field: "kind" }],
       onSearch,
     });
+    caretAt(editor, 1);
 
     press(editor, "Enter");
 
     expect(changes).toEqual(["kind:"]);
     expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it("searches on Enter when nothing is typed, rather than accepting a field", () => {
+    const onSearch = vi.fn();
+    const { editor, changes } = renderControlled({
+      value: "kind:fruit ",
+      fields: [{ field: "kind" }, { field: "color" }],
+      onSearch,
+    });
+    caretAt(editor, 11);
+
+    expect(
+      container.querySelector('[role="option"][aria-selected="true"]'),
+    ).toBe(null);
+    press(editor, "Enter");
+
+    expect(changes).toEqual([]);
+    expect(onSearch).toHaveBeenCalledWith("kind:fruit ", expect.anything());
+  });
+
+  it("still accepts a field arrowed to when nothing is typed", () => {
+    const { editor, changes } = renderControlled({
+      fields: [{ field: "kind" }, { field: "color" }],
+    });
+
+    press(editor, "ArrowDown");
+    press(editor, "Enter");
+
+    expect(changes).toEqual(["kind:"]);
   });
 
   it("adds a space and searches when a value suggestion completes a chip", () => {
@@ -448,6 +483,99 @@ describe("SearchInput", () => {
       "kind:fruit ",
       expect.objectContaining({ valid: true }),
     );
+  });
+
+  it("replaces an auto-paired pair of quotes instead of nesting inside it", () => {
+    const { editor, changes } = renderControlled({
+      value: 'artist:""',
+      fields: [{ field: "artist", values: ["The Mountain Goats"] }],
+    });
+    caretAt(editor, 8);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual(['artist:"The Mountain Goats" ']);
+  });
+
+  it("replaces a quoted value typed with spaces", () => {
+    const { editor, changes } = renderControlled({
+      value: 'artist:"the mou"',
+      fields: [{ field: "artist", values: ["The Mountain Goats", "Mouse"] }],
+    });
+    caretAt(editor, 15);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual(['artist:"The Mountain Goats" ']);
+  });
+
+  it("replaces the whole word when the caret is inside it", () => {
+    const { editor, changes } = renderControlled({
+      value: "kind:frt size:big",
+      fields: [{ field: "kind", values: ["fruit"] }],
+    });
+    caretAt(editor, 7);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual(["kind:fruit size:big"]);
+  });
+
+  it("replaces a typed comparison operator rather than doubling it", () => {
+    const { editor, changes } = renderControlled({
+      value: "lead:>",
+      fields: [{ field: "lead", values: [">=6", "7"] }],
+    });
+    caretAt(editor, 6);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual(["lead:>=6 "]);
+  });
+
+  it("searches on Enter after a closed group, rather than appending a value", () => {
+    const onSearch = vi.fn();
+    const { editor, changes } = renderControlled({
+      value: "kind:(fruit)",
+      fields: [{ field: "kind", values: ["fruit"] }],
+      onSearch,
+    });
+    caretAt(editor, 12);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual([]);
+    expect(onSearch).toHaveBeenCalledWith("kind:(fruit)", expect.anything());
+  });
+
+  it("escapes quotes in a suggested value", () => {
+    const { editor, changes } = renderControlled({
+      value: "title:",
+      fields: [{ field: "title", values: ['Say "Hi"'] }],
+    });
+    caretAt(editor, 6);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual(['title:"Say \\"Hi\\"" ']);
+  });
+
+  it("turns off autocorrection and autocapitalization, whatever is passed", () => {
+    const { editor } = renderControlled({
+      autoCapitalize: "sentences",
+    } as Partial<SearchInputProps>);
+
+    expect(editor.getAttribute("autocapitalize")).toBe("off");
+    expect(editor.getAttribute("autocorrect")).toBe("off");
+    expect(editor.getAttribute("spellcheck")).toBe("false");
+  });
+
+  it("reads typographic quotes as the quotes that were typed", () => {
+    const { editor, changes } = renderControlled({ value: "artist:" });
+
+    type(editor, "\u201Cdaft punk\u201D", { anchor: 7, focus: 7 });
+
+    expect(changes.at(-1)).toBe('artist:"daft punk"');
   });
 
   it("dismisses on Escape and reopens when typing resumes", () => {

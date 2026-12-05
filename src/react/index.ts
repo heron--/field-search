@@ -17,6 +17,7 @@ export type { SuggestionsProps, SuggestionClassNames } from "./Suggestions";
 export {
   createSearchContext,
   defaultSuggestions,
+  spliceSuggestion,
   useFieldSearch,
 } from "./useFieldSearch";
 export type {

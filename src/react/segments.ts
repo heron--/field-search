@@ -302,19 +302,93 @@ export function segmentWithErrors(query: string): {
 /* Caret context — what the user is currently typing into              */
 /* ------------------------------------------------------------------ */
 
+/**
+ * `replaceFrom` and `replaceTo` bound the token the caret is in, so accepting
+ * a suggestion swaps the whole token rather than splicing into it. For a
+ * quoted value that span includes both quotes, when the closing one exists.
+ */
 export type CaretTarget =
-  | { kind: "field"; fragment: string; field: null; replaceFrom: number }
-  | { kind: "value"; fragment: string; field: string; replaceFrom: number };
+  | {
+      kind: "field";
+      fragment: string;
+      field: null;
+      replaceFrom: number;
+      replaceTo: number;
+    }
+  | {
+      kind: "value";
+      fragment: string;
+      field: string;
+      replaceFrom: number;
+      replaceTo: number;
+    };
 
-/** Strip the punctuation a value fragment may be nested behind. */
-function valueFragment(raw: string): { fragment: string; offset: number } {
+/** Characters that separate the tokens of a value: `(a OR b)`, `[a TO b]`. */
+function isValueSeparator(ch: string): boolean {
+  return isSpace(ch) || "()[]".includes(ch);
+}
+
+/** Whether the quoted run `[start, end)` has its closing quote. */
+function endsWithClosingQuote(s: string, start: number, end: number): boolean {
+  if (end - 1 <= start || s[end - 1] !== '"') return false;
+  let escapes = 0;
+  while (s[end - 2 - escapes] === "\\") escapes++;
+  return escapes % 2 === 0;
+}
+
+function unescape(text: string): string {
+  return text.replace(/\\(.)/g, "$1");
+}
+
+/**
+ * The token of a filter value that the caret is in or directly after.
+ *
+ * A quoted string is one token however many spaces it holds, and its fragment
+ * is its content. Anything else runs between separators, and keeps a leading
+ * comparison operator or `@`: those are part of what a suggestion replaces.
+ */
+function valueToken(
+  value: string,
+  caret: number,
+): { fragment: string; from: number; to: number } {
+  let from = 0;
   let i = 0;
-  while (i < raw.length && "(<>=@[".includes(raw[i]!)) i++;
-  // Only the text after the last separator is being typed.
-  const rest = raw.slice(i);
-  const sep = Math.max(rest.lastIndexOf(" "), rest.lastIndexOf('"'));
-  const fragment = sep >= 0 ? rest.slice(sep + 1) : rest;
-  return { fragment, offset: i + (sep >= 0 ? sep + 1 : 0) };
+  while (i < caret) {
+    const ch = value[i]!;
+    if (ch === '"') {
+      const end = scanWord(value, i);
+      if (caret <= end) {
+        const closed = endsWithClosingQuote(value, i, end);
+        const contentEnd = Math.min(caret, closed ? end - 1 : end);
+        return {
+          fragment: unescape(value.slice(i + 1, contentEnd)),
+          from: i,
+          to: end,
+        };
+      }
+      i = end;
+      from = end;
+    } else if (ch === "\\") {
+      i += 2;
+    } else {
+      i++;
+      // A closer ends its group without starting a token: after `(fruit)`
+      // there is nothing left to complete, so nothing should be offered.
+      if (isSpace(ch) || ch === "(" || ch === "[") from = i;
+    }
+  }
+
+  let to = caret;
+  while (to < value.length) {
+    const ch = value[to]!;
+    if (isValueSeparator(ch) || ch === '"') break;
+    to += ch === "\\" ? 2 : 1;
+  }
+  return {
+    fragment: unescape(value.slice(from, caret)),
+    from,
+    to: Math.min(to, value.length),
+  };
 }
 
 /**
@@ -327,7 +401,13 @@ export function caretTarget(query: string, caret: number): CaretTarget {
   const seg = segments.find((s) => caret > s.start && caret <= s.end);
 
   if (!seg || seg.kind === "space" || seg.kind === "paren") {
-    return { kind: "field", fragment: "", field: null, replaceFrom: caret };
+    return {
+      kind: "field",
+      fragment: "",
+      field: null,
+      replaceFrom: caret,
+      replaceTo: caret,
+    };
   }
 
   if (seg.kind === "operator") {
@@ -336,6 +416,7 @@ export function caretTarget(query: string, caret: number): CaretTarget {
       fragment: seg.text.slice(0, caret - seg.start),
       field: null,
       replaceFrom: seg.start,
+      replaceTo: seg.end,
     };
   }
 
@@ -343,13 +424,17 @@ export function caretTarget(query: string, caret: number): CaretTarget {
   const head = seg.negated ? 1 : 0;
 
   if (seg.colon >= 0 && local > seg.colon) {
-    const raw = seg.text.slice(seg.colon + 1, local);
-    const { fragment, offset } = valueFragment(raw);
+    const valueStart = seg.start + seg.colon + 1;
+    const token = valueToken(
+      seg.text.slice(seg.colon + 1),
+      local - seg.colon - 1,
+    );
     return {
       kind: "value",
-      fragment,
+      fragment: token.fragment,
       field: seg.text.slice(head, seg.colon),
-      replaceFrom: seg.start + seg.colon + 1 + offset,
+      replaceFrom: valueStart + token.from,
+      replaceTo: valueStart + token.to,
     };
   }
 
@@ -358,5 +443,8 @@ export function caretTarget(query: string, caret: number): CaretTarget {
     fragment: seg.text.slice(head, local),
     field: null,
     replaceFrom: seg.start + head,
+    // Through the colon when there is one, since a field suggestion brings
+    // its own.
+    replaceTo: seg.colon >= 0 ? seg.start + seg.colon + 1 : seg.end,
   };
 }
