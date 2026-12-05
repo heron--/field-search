@@ -205,6 +205,10 @@ describe("SearchInput", () => {
     const option = container.querySelector('[role="option"]');
     expect(editor.getAttribute("aria-expanded")).toBe("true");
     expect(editor.getAttribute("aria-controls")).toBe(listbox?.id);
+    expect(editor.hasAttribute("aria-activedescendant")).toBe(false);
+    expect(option?.getAttribute("aria-selected")).toBe("false");
+
+    press(editor, "ArrowDown");
     expect(editor.getAttribute("aria-activedescendant")).toBe(option?.id);
     expect(option?.getAttribute("aria-selected")).toBe("true");
   });
@@ -422,14 +426,45 @@ describe("SearchInput", () => {
   it("accepts the active suggestion with Enter", () => {
     const onSearch = vi.fn();
     const { editor, changes } = renderControlled({
+      value: "k",
       fields: [{ field: "kind" }],
       onSearch,
     });
+    caretAt(editor, 1);
 
     press(editor, "Enter");
 
     expect(changes).toEqual(["kind:"]);
     expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it("searches on Enter when nothing is typed, rather than accepting a field", () => {
+    const onSearch = vi.fn();
+    const { editor, changes } = renderControlled({
+      value: "kind:fruit ",
+      fields: [{ field: "kind" }, { field: "color" }],
+      onSearch,
+    });
+    caretAt(editor, 11);
+
+    expect(
+      container.querySelector('[role="option"][aria-selected="true"]'),
+    ).toBe(null);
+    press(editor, "Enter");
+
+    expect(changes).toEqual([]);
+    expect(onSearch).toHaveBeenCalledWith("kind:fruit ", expect.anything());
+  });
+
+  it("still accepts a field arrowed to when nothing is typed", () => {
+    const { editor, changes } = renderControlled({
+      fields: [{ field: "kind" }, { field: "color" }],
+    });
+
+    press(editor, "ArrowDown");
+    press(editor, "Enter");
+
+    expect(changes).toEqual(["kind:"]);
   });
 
   it("adds a space and searches when a value suggestion completes a chip", () => {

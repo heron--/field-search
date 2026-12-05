@@ -252,16 +252,26 @@ export function useFieldSearch({
     onContextChange?.(context);
   }, [context, onContextChange, selection, value]);
 
+  // With nothing typed there is nothing a suggestion completes, so none is
+  // preselected: Enter is then a search, not an insertion of whichever field
+  // happens to be listed first. Arrowing into the list still selects one.
+  const resting = target.kind === "field" && target.fragment === "";
+
   React.useEffect(() => {
     setActiveIndex((current) => {
       if (items.length === 0) return -1;
       if (current >= 0 && current < items.length && !items[current]?.disabled) {
         return current;
       }
+      if (resting) return -1;
       const firstEnabled = items.findIndex((item) => !item.disabled);
       return firstEnabled;
     });
-  }, [items]);
+  }, [items, resting]);
+
+  React.useEffect(() => {
+    if (resting) setActiveIndex(-1);
+  }, [resting, target.replaceFrom]);
 
   const setSelection = React.useCallback((next: EditorSelection) => {
     setSelectionState((current) =>

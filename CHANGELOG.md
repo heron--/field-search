@@ -39,6 +39,10 @@ the tracked work required to reach 1.0.0.
   value such as `>=6` no longer doubles an operator that was already typed.
 - **Breaking:** `autoCorrect` and `autoCapitalize` are no longer accepted by
   `SearchInput`; both are always off.
+- **Breaking:** No suggestion is preselected while nothing is typed, so Enter
+  after a completed chip (or in an empty field) searches instead of inserting
+  the first field listed. Arrow keys still select one, and a suggestion is
+  preselected as soon as there is a fragment for it to complete.
 - Accepting a suggestion replaces the whole token at the caret, including the
   part after the caret, rather than splicing into it. `CaretTarget` gains
   `replaceTo`, and `spliceSuggestion` is exported for custom editors.

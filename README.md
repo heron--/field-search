@@ -73,6 +73,10 @@ it suggests field names. After a field and colon, it suggests that field's
 inserted. Accepting a suggestion replaces the whole token at the caret: the
 word, or the quoted string including both of its quotes.
 
+The first suggestion is preselected once there is a fragment for it to
+complete, so Enter accepts it. With nothing typed (an empty field, or the caret
+after a finished chip) none is, and Enter searches.
+
 `SearchInput` renders a single `contenteditable` field and forwards its ref to
 it. It accepts `id`, `name`, `placeholder`, `disabled`, `readOnly`, `required`,
 `dir`, `spellCheck`, `tabIndex`, and ARIA labeling, plus any `div` attribute.
