@@ -316,6 +316,11 @@ describe("caretTarget", () => {
     });
   });
 
+  it("starts no new value after a closed group or range", () => {
+    expect(at("kind:(fruit)|").fragment).toBe("fruit)");
+    expect(at("size:[1 TO 5]|").fragment).toBe("5]");
+  });
+
   it("spans a field name through its colon", () => {
     expect(at("ki|nd:fruit")).toMatchObject({
       kind: "field",

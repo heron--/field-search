@@ -372,7 +372,9 @@ function valueToken(
       i += 2;
     } else {
       i++;
-      if (isValueSeparator(ch)) from = i;
+      // A closer ends its group without starting a token: after `(fruit)`
+      // there is nothing left to complete, so nothing should be offered.
+      if (isSpace(ch) || ch === "(" || ch === "[") from = i;
     }
   }
 

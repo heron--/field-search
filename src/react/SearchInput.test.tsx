@@ -533,6 +533,21 @@ describe("SearchInput", () => {
     expect(changes).toEqual(["lead:>=6 "]);
   });
 
+  it("searches on Enter after a closed group, rather than appending a value", () => {
+    const onSearch = vi.fn();
+    const { editor, changes } = renderControlled({
+      value: "kind:(fruit)",
+      fields: [{ field: "kind", values: ["fruit"] }],
+      onSearch,
+    });
+    caretAt(editor, 12);
+
+    press(editor, "Enter");
+
+    expect(changes).toEqual([]);
+    expect(onSearch).toHaveBeenCalledWith("kind:(fruit)", expect.anything());
+  });
+
   it("escapes quotes in a suggested value", () => {
     const { editor, changes } = renderControlled({
       value: "title:",
