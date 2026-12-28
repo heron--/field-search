@@ -1,6 +1,6 @@
 {
   "name": "field-search",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": false,
   "description": "Fielded search query language: string <-> AST, plus React rendering primitives.",
   "license": "MIT",
