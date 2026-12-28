@@ -103,10 +103,10 @@ export interface ChipProps extends React.HTMLAttributes<HTMLSpanElement> {
    * a remove control. It shares the chip's background, radius, and elevation,
    * and the chip reserves room for it so revealing it never reflows the text.
    *
-   * It is wrapped in a text-free positioned anchor that gives it a containing
-   * block matching the chip's own box. The anchor exists because the chip must
-   * not be positioned itself: a positioned inline paints after the text phase
-   * the caret is drawn in, and its background would hide the caret.
+   * It is wrapped in a text-free anchor laid out in the line after the text.
+   * Neither the chip nor the anchor is positioned: a positioned chip paints its
+   * background over the caret, and iOS Safari does not move an absolutely
+   * positioned control along with the text as it is typed.
    */
   end?: React.ReactNode;
 }

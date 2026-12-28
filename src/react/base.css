@@ -89,23 +89,39 @@
    * positioned-descendants phase — after the text phase the caret is drawn in —
    * so its background would paint straight over the caret.
    *
-   * So the containing block comes from this anchor instead: it holds no text of
-   * its own, carries the chip's vertical padding so its box matches the chip's,
-   * and sits at the end of the chip's text with the reserved room to its right.
+   * Nor may the control be: iOS Safari leaves an absolutely positioned box
+   * where it first laid it out while the text before it grows, which strands
+   * the control on top of the query. So it is laid out in the line, straight
+   * after the chip's text, and a negative margin cancels its width so that it
+   * sits in the chip's trailing padding.
+   *
+   * This belongs on the anchor rather than the button, whose margin and
+   * line-height an unlayered reset such as Tailwind's preflight would override.
    */
   :where(.fs-close-anchor) {
-    position: relative;
+    display: inline-flex;
+    vertical-align: text-top;
+    width: var(--fs-close-width, 16px);
+    margin-block: calc(-1 * var(--fs-chip-pad-y, 4px));
+    margin-inline: var(--fs-close-gap, 2px)
+      calc(-1 * (var(--fs-close-width, 16px) + var(--fs-close-gap, 2px)));
+    line-height: normal;
+    /* Hidden, it overlaps whatever follows the chip. */
+    pointer-events: none;
+  }
+
+  /* A strut: one line of the chip's font plus its padding, the chip's height. */
+  :where(.fs-close-anchor)::before {
+    content: "\200b";
+    width: 0;
     padding-block: var(--fs-chip-pad-y, 4px);
   }
 
   :where(.fs-close) {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: var(--fs-close-gap, 2px);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--fs-close-width, 16px);
+    flex: 1;
     padding: 0;
     border: 0;
     background: transparent;

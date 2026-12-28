@@ -29,6 +29,11 @@ the tracked work required to reach 1.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- On iOS Safari, a chip's remove control no longer stays behind on top of the
+  text while the chip is being typed.
+
 ## [0.3.0] - 2026-12-05
 
 ### Changed

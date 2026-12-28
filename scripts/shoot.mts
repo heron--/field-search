@@ -105,6 +105,9 @@ const CLOSES = `[...document.querySelectorAll(".fs-close")].map((node) => {
     ).toFixed(1),
     flushEnd: +(chip.right - button.right).toFixed(1),
     opacity: getComputedStyle(node).opacity,
+    positioned: [node, node.parentElement].some(
+      (element) => getComputedStyle(element).position !== "static",
+    ),
     centre: {
       x: button.left + button.width / 2,
       y: button.top + button.height / 2,
@@ -179,6 +182,7 @@ interface CloseBox {
   offCenter: number;
   flushEnd: number;
   opacity: string;
+  positioned: boolean;
   centre: { x: number; y: number };
 }
 
@@ -762,6 +766,23 @@ const steps: Step[] = [
         check(
           closes.every((close) => close.opacity === "1"),
           "remove controls are hidden on a device that cannot hover",
+        );
+
+        check(
+          closes.every(
+            (close) =>
+              close.inside &&
+              close.fillsHeight &&
+              Math.abs(close.offCenter) <= 0.5 &&
+              Math.abs(close.flushEnd) <= 0.5,
+          ),
+          "remove controls do not fill the end of their chips",
+        );
+        // iOS Safari strands a positioned control on top of the text as the
+        // chip is typed. Chromium does not, so the cause is asserted instead.
+        check(
+          closes.every((close) => !close.positioned),
+          "remove controls are positioned rather than laid out in the line",
         );
 
         await context.shoot("04-mobile", ".pg-search");

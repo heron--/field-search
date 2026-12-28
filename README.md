@@ -304,8 +304,10 @@ Three consequences are worth knowing about:
   positioned-descendants phase, which comes _after_ the text phase the browser
   draws the caret in — so a `position` on `.fs-chip` makes its background paint
   over the caret, and the caret vanishes wherever a chip covers it. The remove
-  control takes its containing block from `.fs-close-anchor` instead, which
-  carries no text and no background of its own.
+  control is not positioned either: iOS Safari does not move an absolutely
+  positioned box along with the text typed before it. `.fs-close-anchor` lays it
+  out in the line instead, and a negative margin tucks it into the chip's
+  trailing padding.
 
 Every edit is intercepted on `beforeinput`, replayed against the query string,
 and re-rendered — so the component, not the browser, decides what the field
@@ -566,8 +568,9 @@ stays open and the control stays visible.
 ```
 
 If you restyle chips yourself, the rule to keep is the positioning one above:
-do not give `.fs-chip` a `position`, or the caret disappears behind it. Anything
-needing a containing block inside a chip belongs on `.fs-close-anchor`.
+do not give `.fs-chip` a `position`, or the caret disappears behind it.
+Leave `.fs-close-anchor` and `.fs-close` unpositioned too, or the remove control
+can be left behind on iOS Safari as the chip is typed.
 
 ## Contributing
 
